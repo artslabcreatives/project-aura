@@ -385,21 +385,23 @@ class InvoicePdfService
             $limit = max(5, $maxItem);
             for ($i = 1; $i <= $limit; $i++) {
                 $items[] = [
-                    'ref'    => $data["item_{$i}_ref"] ?? '',
-                    'desc'   => $data["item_{$i}_description"] ?? '',
-                    'qty'    => $data["item_{$i}_quantity"] ?? '',
-                    'price'  => $data["item_{$i}_unit_price"] ?? '',
-                    'amount' => $data["item_{$i}_amount"] ?? '',
+                    'ref'           => $data["item_{$i}_ref"] ?? '',
+                    'desc'          => $data["item_{$i}_description"] ?? '',
+                    'discount_note' => $data["item_{$i}_discount_note"] ?? '',
+                    'qty'           => $data["item_{$i}_quantity"] ?? '',
+                    'price'         => $data["item_{$i}_unit_price"] ?? '',
+                    'amount'        => $data["item_{$i}_amount"] ?? '',
                 ];
             }
         }
 
         foreach ($items as $idx => $item) {
-            $ref    = $item['ref'] ?? (string) ($idx + 1);
-            $desc   = $item['desc'] ?? ($item['description'] ?? '');
-            $qty    = $item['qty'] ?? ($item['quantity'] ?? '');
-            $price  = $item['price'] ?? ($item['unit_price'] ?? '');
-            $amount = $item['amount'] ?? '';
+            $ref          = $item['ref'] ?? (string) ($idx + 1);
+            $desc         = $item['desc'] ?? ($item['description'] ?? '');
+            $discountNote = trim((string) ($item['discount_note'] ?? ''));
+            $qty          = $item['qty'] ?? ($item['quantity'] ?? '');
+            $price        = $item['price'] ?? ($item['unit_price'] ?? '');
+            $amount       = $item['amount'] ?? '';
 
             $isEmpty = empty($ref) && empty($desc) && empty($qty) && empty($price) && empty($amount);
 
@@ -407,9 +409,19 @@ class InvoicePdfService
                 continue; // Skip empty rows completely
             }
 
-            // Calculate lines of description
+            // Calculate lines of description (and optional small red discount note)
+            $pdf->SetFont('Helvetica', '', 8);
             $nbLines = $this->calculateNbLines($pdf, 88, $desc);
-            $rowHeight = max(($nbLines * $lineHeight) + 4, $minRowHeight);
+            $noteLineHeight = 3.5;
+            $noteGap = 0.8;
+            $noteHeight = 0.0;
+            if ($discountNote !== '') {
+                $pdf->SetFont('Helvetica', 'I', 6.5);
+                $noteLines = $this->calculateNbLines($pdf, 88, $discountNote);
+                $noteHeight = $noteGap + ($noteLines * $noteLineHeight);
+                $pdf->SetFont('Helvetica', '', 8);
+            }
+            $rowHeight = max(($nbLines * $lineHeight) + $noteHeight + 4, $minRowHeight);
 
             // Check page break
             if ($currentY + $rowHeight > $pageLimitY) {
@@ -461,8 +473,19 @@ class InvoicePdfService
             $pdf->Cell(20, 4, (string) $ref, 0, 0, 'C');
 
             // Description (left-aligned, multi-line)
+            $pdf->SetFont('Helvetica', '', 8);
+            $pdf->SetTextColor(0, 0, 0);
             $pdf->SetXY(36, $currentY + 2);
             $pdf->MultiCell(88, $lineHeight, (string) $desc, 0, 'L');
+
+            if ($discountNote !== '') {
+                $pdf->SetXY(36, $pdf->GetY() + $noteGap);
+                $pdf->SetFont('Helvetica', 'I', 6.5);
+                $pdf->SetTextColor(200, 0, 0);
+                $pdf->MultiCell(88, $noteLineHeight, $discountNote, 0, 'L');
+                $pdf->SetTextColor(0, 0, 0);
+                $pdf->SetFont('Helvetica', '', 8);
+            }
 
             // Quantity (centered)
             $pdf->SetXY(125, $currentY + ($rowHeight - 4) / 2);
@@ -851,27 +874,34 @@ class InvoicePdfService
             $lineAmt = (float) ($item['LineAmount'] ?? ($qty * $price));
 
             $desc = $item['Description'] ?? '';
+            $discountNote = '';
             $origTotal = $qty * $price;
             if ($origTotal > 0 && $lineAmt < $origTotal) {
                 $totalLineDiscount += max(0, $origTotal - $lineAmt);
+                $explicitRate = isset($item['DiscountRate']) && is_numeric($item['DiscountRate'])
+                    ? (float) $item['DiscountRate']
+                    : null;
+                $discountNote = $this->formatItemDiscountNote($origTotal, $lineAmt, $explicitRate);
             }
 
             $qtyFormatted = ((float) $qty == (int) $qty) ? number_format($qty, 0) : rtrim(rtrim(number_format($qty, 2), '0'), '.');
             $priceFormatted = number_format($price, 2);
             $amountFormatted = number_format($origTotal, 2);
 
-            $data["item_{$n}_ref"]         = (string) $n;
-            $data["item_{$n}_description"] = $desc;
-            $data["item_{$n}_quantity"]    = $qtyFormatted;
-            $data["item_{$n}_unit_price"]  = $priceFormatted;
-            $data["item_{$n}_amount"]      = $amountFormatted;
+            $data["item_{$n}_ref"]           = (string) $n;
+            $data["item_{$n}_description"]   = $desc;
+            $data["item_{$n}_discount_note"] = $discountNote;
+            $data["item_{$n}_quantity"]      = $qtyFormatted;
+            $data["item_{$n}_unit_price"]    = $priceFormatted;
+            $data["item_{$n}_amount"]        = $amountFormatted;
 
             $itemsData[] = [
-                'ref'    => (string) $n,
-                'desc'   => $desc,
-                'qty'    => $qtyFormatted,
-                'price'  => $priceFormatted,
-                'amount' => $amountFormatted,
+                'ref'           => (string) $n,
+                'desc'          => $desc,
+                'discount_note' => $discountNote,
+                'qty'           => $qtyFormatted,
+                'price'         => $priceFormatted,
+                'amount'        => $amountFormatted,
             ];
         }
 
@@ -1052,27 +1082,31 @@ class InvoicePdfService
             $lineAmt = (float) ($item->total ?? ($qty * $price));
 
             $desc = $item->description ?? '';
+            $discountNote = '';
             $origTotal = $qty * $price;
             if ($origTotal > 0 && $lineAmt < $origTotal) {
                 $totalLineDiscount += max(0, $origTotal - $lineAmt);
+                $discountNote = $this->formatItemDiscountNote($origTotal, $lineAmt);
             }
 
             $qtyFormatted = ((float) $qty == (int) $qty) ? number_format($qty, 0) : rtrim(rtrim(number_format($qty, 2), '0'), '.');
             $priceFormatted = number_format($price, 2);
             $amountFormatted = number_format($origTotal, 2);
 
-            $data["item_{$n}_ref"]         = (string) $n;
-            $data["item_{$n}_description"] = $desc;
-            $data["item_{$n}_quantity"]    = $qtyFormatted;
-            $data["item_{$n}_unit_price"]  = $priceFormatted;
-            $data["item_{$n}_amount"]      = $amountFormatted;
+            $data["item_{$n}_ref"]           = (string) $n;
+            $data["item_{$n}_description"]   = $desc;
+            $data["item_{$n}_discount_note"] = $discountNote;
+            $data["item_{$n}_quantity"]      = $qtyFormatted;
+            $data["item_{$n}_unit_price"]    = $priceFormatted;
+            $data["item_{$n}_amount"]        = $amountFormatted;
 
             $itemsData[] = [
-                'ref'    => (string) $n,
-                'desc'   => $desc,
-                'qty'    => $qtyFormatted,
-                'price'  => $priceFormatted,
-                'amount' => $amountFormatted,
+                'ref'           => (string) $n,
+                'desc'          => $desc,
+                'discount_note' => $discountNote,
+                'qty'           => $qtyFormatted,
+                'price'         => $priceFormatted,
+                'amount'        => $amountFormatted,
             ];
         }
 
@@ -1090,6 +1124,42 @@ class InvoicePdfService
         $data['items'] = $itemsData;
 
         return $data;
+    }
+
+    /**
+     * Format a per-item discount note to display in small red text beneath the item description.
+     */
+    private function formatItemDiscountNote(float $origTotal, float $lineAmt, ?float $explicitRate = null): string
+    {
+        $discountAmt = $origTotal - $lineAmt;
+        if ($origTotal <= 0 || $discountAmt < 0.01) {
+            return '';
+        }
+
+        if ($explicitRate !== null && $explicitRate > 0 && abs($origTotal * ($explicitRate / 100) - $discountAmt) < 0.05) {
+            $pctStr = rtrim(rtrim(number_format($explicitRate, 2), '0'), '.');
+            return "(*{$pctStr}% discount applied to this item)";
+        }
+
+        $rawPct = ($discountAmt / $origTotal) * 100;
+        $roundedPct = (int) round($rawPct);
+        $pct2 = round($rawPct, 2);
+
+        if ($roundedPct > 0 && abs($origTotal * ($roundedPct / 100) - $discountAmt) < 0.05) {
+            return "(*{$roundedPct}% discount applied to this item)";
+        }
+
+        if ($pct2 > 0 && abs($origTotal * ($pct2 / 100) - $discountAmt) < 0.05) {
+            $pctStr = rtrim(rtrim(number_format($pct2, 2), '0'), '.');
+            return "(*{$pctStr}% discount applied to this item)";
+        }
+
+        $amtStr = number_format($discountAmt, 2);
+        if ($roundedPct > 0) {
+            return "(*{$roundedPct}% discount applied to this item - Rs. {$amtStr})";
+        }
+
+        return "(*Rs. {$amtStr} discount applied to this item)";
     }
 
     /**
