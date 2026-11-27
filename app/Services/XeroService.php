@@ -391,7 +391,7 @@ class XeroService
         // 3. No match → create new client
         $client = Client::create([
             'company_name'    => $name,
-            'tax_number'      => $this->nullableString($contact['TaxNumber'] ?? null),
+            'tax_number'      => Client::normalizeTaxNumber($this->nullableString($contact['TaxNumber'] ?? null)),
             'email'           => $this->nullableString($contact['EmailAddress'] ?? null),
             'phone'           => $this->extractXeroPhone($contact['Phones'] ?? []),
             'address'         => $this->extractXeroAddress($contact['Addresses'] ?? []),
@@ -731,7 +731,7 @@ class XeroService
         // 3. No match → create new client
         $client = Client::create([
             'company_name'    => $name,
-            'tax_number'      => $this->nullableString($contact['TaxNumber'] ?? null),
+            'tax_number'      => Client::normalizeTaxNumber($this->nullableString($contact['TaxNumber'] ?? null)),
             'email'           => $this->nullableString($contact['EmailAddress'] ?? null),
             'phone'           => $this->extractXeroPhone($contact['Phones'] ?? []),
             'address'         => $this->extractXeroAddress($contact['Addresses'] ?? []),
@@ -832,12 +832,12 @@ class XeroService
     {
         $updates = [];
 
-        $taxNumber = $this->nullableString($contact['TaxNumber'] ?? null);
+        $taxNumber = Client::normalizeTaxNumber($this->nullableString($contact['TaxNumber'] ?? null));
         $address   = $this->extractXeroAddress($contact['Addresses'] ?? []);
         $phone     = $this->extractXeroPhone($contact['Phones'] ?? []);
         $email     = $this->nullableString($contact['EmailAddress'] ?? null);
 
-        if ($taxNumber !== null && $taxNumber !== $client->tax_number) {
+        if ($taxNumber !== null && $taxNumber !== $client->getRawOriginal('tax_number')) {
             $updates['tax_number'] = $taxNumber;
         }
         if ($address !== null && $address !== $client->address) {

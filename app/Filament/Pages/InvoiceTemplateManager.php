@@ -476,7 +476,7 @@ class InvoiceTemplateManager extends Page
             'supplier_name'    => SystemSetting::get('company_name', 'WHITE STAR WEB SOLUTIONS PVT LTD'),
             'supplier_address' => SystemSetting::get('company_address', '110, Havelock Road, Colombo 05'),
             'supplier_phone'   => SystemSetting::get('company_phone', '0776273901'),
-            'purchaser_tin'    => '987654321-7000',
+            'purchaser_tin'    => '987654321',
             'purchaser_name'   => 'Sample Client Ltd',
             'purchaser_address'=> 'No. 5, Galle Road, Colombo 04',
             'purchaser_phone'  => '+94 11 987 6543',

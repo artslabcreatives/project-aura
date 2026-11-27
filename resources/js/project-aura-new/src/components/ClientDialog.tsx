@@ -97,7 +97,7 @@ export function ClientDialog({
                                     id="tax_number"
                                     value={formData.tax_number}
                                     onChange={(e) => setFormData({ ...formData, tax_number: e.target.value })}
-                                    placeholder="e.g. 104025536 - 7000"
+                                    placeholder="e.g. 104025536"
                                 />
                             </div>
                         </div>

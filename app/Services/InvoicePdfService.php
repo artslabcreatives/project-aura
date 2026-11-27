@@ -82,6 +82,14 @@ class InvoicePdfService
         };
         $data = array_map($cleanFn, $data);
 
+        // Always strip trailing "-7000" from supplier & purchaser TINs before rendering
+        if (isset($data['supplier_tin']) && is_string($data['supplier_tin'])) {
+            $data['supplier_tin'] = Client::normalizeTaxNumber($data['supplier_tin']) ?? '';
+        }
+        if (isset($data['purchaser_tin']) && is_string($data['purchaser_tin'])) {
+            $data['purchaser_tin'] = Client::normalizeTaxNumber($data['purchaser_tin']) ?? '';
+        }
+
         // Intercept and handle the Gazette Tax Invoice format dynamically to avoid overlaps
         if (str_contains(strtolower($template->name), 'tax vat') || str_contains(strtolower($template->pdf_path), 'tax vat')) {
             return $this->generateDynamicGazettePdf($template, $data);
@@ -814,7 +822,7 @@ class InvoicePdfService
             $localClient->refresh();
         }
 
-        $xeroTin   = trim((string) ($contact['TaxNumber'] ?? ''));
+        $xeroTin   = Client::normalizeTaxNumber((string) ($contact['TaxNumber'] ?? '')) ?? '';
         $xeroAddr  = $this->formatXeroAddress($contact['Addresses'] ?? []);
         $xeroPhone = $this->formatXeroPhone($contact['Phones'] ?? []);
 
@@ -829,13 +837,13 @@ class InvoicePdfService
             ),
 
             // Supplier (from system settings)
-            'supplier_tin'     => SystemSetting::get('company_tin', '103262879'),
+            'supplier_tin'     => Client::normalizeTaxNumber(SystemSetting::get('company_tin', '103262879')) ?? '103262879',
             'supplier_name'    => SystemSetting::get('company_name', 'WHITE STAR WEB SOLUTIONS PVT LTD'),
             'supplier_address' => SystemSetting::get('company_address', '110, Havelock Road, Colombo 05'),
             'supplier_phone'   => SystemSetting::get('company_phone', '0776273901'),
 
             // Purchaser (from overrides -> Xero Contact -> local Client)
-            'purchaser_tin'     => !empty($overrides['purchaser_tin']) ? $overrides['purchaser_tin'] : ($xeroTin !== '' ? $xeroTin : ($localClient?->tax_number ?? '')),
+            'purchaser_tin'     => Client::normalizeTaxNumber(!empty($overrides['purchaser_tin']) ? $overrides['purchaser_tin'] : ($xeroTin !== '' ? $xeroTin : ($localClient?->tax_number ?? ''))) ?? '',
             'purchaser_name'    => !empty($overrides['purchaser_name']) ? $overrides['purchaser_name'] : (($contact['Name'] ?? '') ?: ($localClient?->company_name ?? '')),
             'purchaser_address' => !empty($overrides['purchaser_address']) ? $overrides['purchaser_address'] : ($xeroAddr !== '' ? $xeroAddr : ($localClient?->address ?? '')),
             'purchaser_phone'   => !empty($overrides['purchaser_phone']) ? $overrides['purchaser_phone'] : ($xeroPhone !== '' ? $xeroPhone : ($localClient?->phone ?? '')),
@@ -942,12 +950,12 @@ class InvoicePdfService
                 $invoice->issued_at?->toDateString()
             ),
 
-            'supplier_tin'     => SystemSetting::get('company_tin', '103262879'),
+            'supplier_tin'     => Client::normalizeTaxNumber(SystemSetting::get('company_tin', '103262879')) ?? '103262879',
             'supplier_name'    => SystemSetting::get('company_name', 'WHITE STAR WEB SOLUTIONS PVT LTD'),
             'supplier_address' => SystemSetting::get('company_address', '110, Havelock Road, Colombo 05'),
             'supplier_phone'   => SystemSetting::get('company_phone', '0776273901'),
 
-            'purchaser_tin'     => !empty($overrides['purchaser_tin']) ? $overrides['purchaser_tin'] : ($client?->tax_number ?? ''),
+            'purchaser_tin'     => Client::normalizeTaxNumber(!empty($overrides['purchaser_tin']) ? $overrides['purchaser_tin'] : ($client?->tax_number ?? '')) ?? '',
             'purchaser_name'    => !empty($overrides['purchaser_name']) ? $overrides['purchaser_name'] : ($client?->company_name ?? ''),
             'purchaser_address' => !empty($overrides['purchaser_address']) ? $overrides['purchaser_address'] : ($client?->address ?? ''),
             'purchaser_phone'   => !empty($overrides['purchaser_phone']) ? $overrides['purchaser_phone'] : ($client?->phone ?? ''),
@@ -1034,13 +1042,13 @@ class InvoicePdfService
             ),
 
             // Supplier (from system settings)
-            'supplier_tin'     => SystemSetting::get('company_tin', '103262879'),
+            'supplier_tin'     => Client::normalizeTaxNumber(SystemSetting::get('company_tin', '103262879')) ?? '103262879',
             'supplier_name'    => SystemSetting::get('company_name', 'WHITE STAR WEB SOLUTIONS PVT LTD'),
             'supplier_address' => SystemSetting::get('company_address', '110, Havelock Road, Colombo 05'),
             'supplier_phone'   => SystemSetting::get('company_phone', '0776273901'),
 
             // Purchaser (from Client model)
-            'purchaser_tin'     => !empty($overrides['purchaser_tin']) ? $overrides['purchaser_tin'] : ($client?->tax_number ?? ''),
+            'purchaser_tin'     => Client::normalizeTaxNumber(!empty($overrides['purchaser_tin']) ? $overrides['purchaser_tin'] : ($client?->tax_number ?? '')) ?? '',
             'purchaser_name'    => !empty($overrides['purchaser_name']) ? $overrides['purchaser_name'] : ($client?->company_name ?? ''),
             'purchaser_address' => !empty($overrides['purchaser_address']) ? $overrides['purchaser_address'] : ($client?->address ?? ''),
             'purchaser_phone'   => !empty($overrides['purchaser_phone']) ? $overrides['purchaser_phone'] : ($client?->phone ?? ''),
@@ -1460,7 +1468,7 @@ class InvoicePdfService
         }
 
         if ($request->filled('purchaser_tin')) {
-            $overrides['purchaser_tin'] = trim((string) $request->input('purchaser_tin'));
+            $overrides['purchaser_tin'] = Client::normalizeTaxNumber((string) $request->input('purchaser_tin')) ?? '';
         }
         if ($request->filled('purchaser_address')) {
             $overrides['purchaser_address'] = trim((string) $request->input('purchaser_address'));

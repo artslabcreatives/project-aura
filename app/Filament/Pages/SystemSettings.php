@@ -79,7 +79,7 @@ class SystemSettings extends Page
                     ->schema([
                         TextInput::make('company_tin')
                             ->label('Company TIN')
-                            ->placeholder('e.g. 123456789-7000')
+                            ->placeholder('e.g. 123456789')
                             ->maxLength(50),
                         TextInput::make('company_name')
                             ->label('Company Name')
@@ -220,7 +220,7 @@ class SystemSettings extends Page
         SystemSetting::set('enable_ai_scenarios', $data['enable_ai_scenarios'] ? 'true' : 'false');
 
         // Company / Supplier details for invoice generation
-        SystemSetting::set('company_tin',     $data['company_tin'] ?? '');
+        SystemSetting::set('company_tin',     \App\Models\Client::normalizeTaxNumber($data['company_tin'] ?? null) ?? '');
         SystemSetting::set('company_name',    $data['company_name'] ?? '');
         SystemSetting::set('company_address', $data['company_address'] ?? '');
         SystemSetting::set('company_phone',   $data['company_phone'] ?? '');

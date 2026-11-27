@@ -226,7 +226,7 @@ class InvoiceController extends Controller
                             $response['client'] = [
                                 'id' => null,
                                 'company_name' => $contact['Name'] ?? 'Unknown Client',
-                                'tax_number' => $contact['TaxNumber'] ?? null,
+                                'tax_number' => \App\Models\Client::normalizeTaxNumber($contact['TaxNumber'] ?? null),
                                 'email' => $contact['EmailAddress'] ?? null,
                                 'phone' => $xeroService->extractXeroPhone($contact['Phones'] ?? []),
                                 'address' => $xeroService->extractXeroAddress($contact['Addresses'] ?? []),
