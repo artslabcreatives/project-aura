@@ -569,7 +569,16 @@ class InvoicePdfService
         $vatRateText = '18%';
         $vatAmountText = number_format($vatVal, 2);
         $totalWithVatText = number_format($totalVal, 2);
-        $totalInWordsText = $this->numberToWords($totalVal);
+
+        $amountPaidVal = isset($data['amount_paid']) && $data['amount_paid'] !== ''
+            ? (float) str_replace(',', '', (string) $data['amount_paid'])
+            : 0.0;
+        $hasPartialPayment = !$isQuotation && $amountPaidVal > 0.001;
+        $amountDueVal = $hasPartialPayment ? max(0.0, $totalVal - $amountPaidVal) : $totalVal;
+
+        $amountPaidText = number_format($amountPaidVal, 2);
+        $amountDueText = number_format($amountDueVal, 2);
+        $totalInWordsText = $this->numberToWords($hasPartialPayment ? $amountDueVal : $totalVal);
 
         $vatBaseText = number_format($vatBaseVal, 2);
 
@@ -577,7 +586,7 @@ class InvoicePdfService
         if ($isQuotation) {
             $totalsRowCount = $hasDiscount ? 7 : 5;
         } else {
-            $totalsRowCount = $hasDiscount ? 6 : 4;
+            $totalsRowCount = ($hasDiscount ? 6 : 4) + ($hasPartialPayment ? 2 : 0);
         }
         $fullTotalsHeight = ($totalsRowCount * 8) + 4 + 8 + 8;
 
@@ -636,16 +645,20 @@ class InvoicePdfService
             $drawTotalsRow('SSCL 2.5%', $ssclAmountText);
             $drawTotalsRow("VAT {$vatRateText}", $vatAmountText);
             $drawTotalsRow('Total Amount including TAX', $totalWithVatText);
+            if ($hasPartialPayment) {
+                $drawTotalsRow('Less amount paid', $amountPaidText);
+                $drawTotalsRow('Amount due', $amountDueText);
+            }
         }
 
         // Bottom Boxes: Word Amount & Payment Mode
         $currentY += 4; // 4mm space
 
-        // Total Amount in words
+        // Total Amount / Amount Due in words
         $pdf->Rect(15, $currentY, 180, 8);
         $pdf->SetXY(17, $currentY);
         $pdf->SetFont('Helvetica', 'B', 8);
-        $pdf->Cell(32, 8, 'Total Amount in words:', 0, 0, 'L');
+        $pdf->Cell(32, 8, $hasPartialPayment ? 'Amount Due in words:' : 'Total Amount in words:', 0, 0, 'L');
         $pdf->SetFont('Helvetica', '', 8);
         $pdf->Cell(144, 8, $totalInWordsText, 0, 0, 'L');
 
@@ -871,6 +884,17 @@ class InvoicePdfService
         $discountValue = (float) ($overrides['discount_value'] ?? 0);
         $totals = $this->calculateTotals($subtotal, $discountType, $discountValue);
         $data = array_merge($data, $totals);
+
+        // Include partial payment recorded in Xero (only when some payment/credit exists and invoice is still unpaid)
+        $xeroStatus     = strtoupper((string) ($xeroInvoice['Status'] ?? ''));
+        $amountPaid     = (float) ($xeroInvoice['AmountPaid'] ?? 0);
+        $amountCredited = (float) ($xeroInvoice['AmountCredited'] ?? 0);
+        $xeroAmountDue  = isset($xeroInvoice['AmountDue']) ? (float) $xeroInvoice['AmountDue'] : null;
+        $totalPaid      = $amountPaid + $amountCredited;
+
+        if ($totalPaid > 0.001 && $xeroStatus !== 'PAID' && ($xeroAmountDue === null || $xeroAmountDue > 0.001)) {
+            $data['amount_paid'] = number_format($totalPaid, 2);
+        }
 
         // Line items
         $itemsData = [];

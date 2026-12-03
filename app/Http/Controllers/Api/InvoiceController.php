@@ -216,6 +216,8 @@ class InvoiceController extends Controller
                     $response['subtotal'] = (float) ($xeroDetail['SubTotal'] ?? $invoice->amount);
                     $response['total_tax'] = (float) ($xeroDetail['TotalTax'] ?? 0);
                     $response['total'] = (float) ($xeroDetail['Total'] ?? $invoice->amount);
+                    $response['amount_paid'] = (float) ($xeroDetail['AmountPaid'] ?? 0) + (float) ($xeroDetail['AmountCredited'] ?? 0);
+                    $response['amount_due'] = isset($xeroDetail['AmountDue']) ? (float) $xeroDetail['AmountDue'] : max(0, $response['total'] - $response['amount_paid']);
 
                     if (!empty($xeroDetail['Contact'])) {
                         $contact = $xeroDetail['Contact'];
