@@ -33,6 +33,7 @@ export interface Estimate {
 	xero_last_synced_at?: string;
 	pdf_payment_mode?: string | null;
 	pdf_due_days?: number | null;
+	pdf_due_date?: string | null;
 	pdf_reference?: string | null;
 	pdf_discount_type?: string | null;
 	pdf_discount_value?: number | null;

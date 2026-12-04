@@ -131,7 +131,8 @@ export default function InvoiceDetail() {
 				settings.discountValue,
 				`Tax_Invoice_${num}.pdf`,
 				undefined,
-				true
+				true,
+				settings.dueDate || undefined
 			);
 			setInvoice((prev: any) =>
 				prev
@@ -139,6 +140,7 @@ export default function InvoiceDetail() {
 							...prev,
 							pdfPaymentMode: settings.paymentMode,
 							pdfDueDays: settings.dueDays ? Number(settings.dueDays) : null,
+							pdfDueDate: settings.dueDate || null,
 							pdfReference: settings.reference,
 							pdfDiscountType: settings.discountType || "none",
 							pdfDiscountValue:

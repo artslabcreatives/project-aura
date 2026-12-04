@@ -707,10 +707,21 @@ class InvoicePdfService
             $deliveryDate = \Carbon\Carbon::now();
         }
 
-        // Add weekdays (working/business days)
+        // Add weekdays (working/business days), unless a custom due date was chosen
         $dueDays = isset($data['due_days']) ? (int) $data['due_days'] : 15;
-        $dueDate = $deliveryDate->copy()->addWeekdays($dueDays);
+        $customDueDate = null;
+        if (!empty($data['due_date'])) {
+            try {
+                $customDueDate = \Carbon\Carbon::parse($data['due_date']);
+            } catch (\Exception $e) {
+                $customDueDate = null;
+            }
+        }
+        $dueDate = $customDueDate ?? $deliveryDate->copy()->addWeekdays($dueDays);
         $dueDateText = $dueDate->format('d M Y');
+        $settlementText = $customDueDate
+            ? "Payments need to be settled on or before {$dueDateText}."
+            : "Payments need to be settled within {$dueDays} business days from the invoice date.";
 
         $blockHeight = 55;
         if ($currentY + 10 + $blockHeight > 270) {
@@ -734,7 +745,7 @@ class InvoicePdfService
         $pdf->Cell(180, 5, 'Due Date: ' . $dueDateText, 0, 1, 'L');
         $pdf->SetX(15);
         $pdf->SetFont('Helvetica', '', 8.5);
-        $pdf->Cell(180, 4, "Payments need to be settled within {$dueDays} business days from the invoice date.", 0, 1, 'L');
+        $pdf->Cell(180, 4, $settlementText, 0, 1, 'L');
 
         $currentY = $pdf->GetY() + 4;
 
@@ -877,6 +888,7 @@ class InvoicePdfService
             // Footer
             'payment_mode' => $overrides['payment_mode'] ?? '',
             'due_days'     => $overrides['due_days'] ?? 15,
+            'due_date'     => $overrides['due_date'] ?? null,
         ];
 
         // Apply discount overrides if present
@@ -997,6 +1009,7 @@ class InvoicePdfService
 
             'payment_mode' => $overrides['payment_mode'] ?? '',
             'due_days'     => $overrides['due_days'] ?? 15,
+            'due_date'     => $overrides['due_date'] ?? null,
         ];
 
         // Apply discount overrides if present
@@ -1093,6 +1106,7 @@ class InvoicePdfService
             // Footer
             'payment_mode' => $overrides['payment_mode'] ?? '',
             'due_days'     => $overrides['due_days'] ?? 15,
+            'due_date'     => $overrides['due_date'] ?? null,
         ];
 
         // Apply discount overrides if present
@@ -1410,6 +1424,9 @@ class InvoicePdfService
         if ($model->pdf_due_days !== null) {
             $overrides['due_days'] = (int) $model->pdf_due_days;
         }
+        if ($model->pdf_due_date !== null) {
+            $overrides['due_date'] = $model->pdf_due_date->format('Y-m-d');
+        }
         if ($model->pdf_reference !== null) {
             $overrides['reference'] = $model->pdf_reference;
         }
@@ -1452,6 +1469,26 @@ class InvoicePdfService
             } elseif ($saveSettings) {
                 unset($overrides['due_days']);
                 $updates['pdf_due_days'] = null;
+            }
+        }
+
+        if ($request->exists('due_date')) {
+            $rawDate = trim((string) $request->input('due_date'));
+            $parsedDate = null;
+            if ($rawDate !== '') {
+                try {
+                    $parsedDate = \Carbon\Carbon::createFromFormat('!Y-m-d', $rawDate);
+                } catch (\Exception $e) {
+                    $parsedDate = null;
+                }
+            }
+            if ($parsedDate) {
+                $overrides['due_date'] = $parsedDate->format('Y-m-d');
+                $updates['pdf_due_date'] = $parsedDate->format('Y-m-d');
+            } elseif ($rawDate === '') {
+                // Empty value switches back to "due in N days" mode
+                unset($overrides['due_date']);
+                $updates['pdf_due_date'] = null;
             }
         }
 

@@ -68,6 +68,7 @@ export interface Invoice {
 	courierDeliveryStatus?: string;
 	pdfPaymentMode?: string | null;
 	pdfDueDays?: number | null;
+	pdfDueDate?: string | null;
 	pdfReference?: string | null;
 	pdfDiscountType?: string | null;
 	pdfDiscountValue?: number | null;

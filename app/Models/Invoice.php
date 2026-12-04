@@ -28,6 +28,7 @@ class Invoice extends Model
         'description',
         'pdf_payment_mode',
         'pdf_due_days',
+        'pdf_due_date',
         'pdf_reference',
         'pdf_discount_type',
         'pdf_discount_value',
@@ -69,6 +70,7 @@ class Invoice extends Model
         'issued_at' => 'datetime',
         'due_date' => 'date',
         'pdf_due_days' => 'integer',
+        'pdf_due_date' => 'date:Y-m-d',
         'pdf_discount_value' => 'float',
     ];
 

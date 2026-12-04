@@ -71,7 +71,8 @@ export const estimateService = {
 			address?: string;
 			phone?: string;
 		},
-		saveSettings = false
+		saveSettings = false,
+		dueDate?: string
 	): Promise<void> => {
 		const params: Record<string, string> = {};
 		if (saveSettings) {
@@ -80,6 +81,7 @@ export const estimateService = {
 			params.additional_info = additionalInfo ?? '';
 			params.reference = reference ?? '';
 			params.due_days = dueDays ?? '';
+			params.due_date = dueDate ?? '';
 			params.discount_type = discountType || 'none';
 			params.discount_value =
 				discountType && discountType !== 'none' && discountValue !== undefined
@@ -90,6 +92,7 @@ export const estimateService = {
 			if (additionalInfo) params.additional_info = additionalInfo;
 			if (reference) params.reference = reference;
 			if (dueDays) params.due_days = dueDays;
+			if (dueDate) params.due_date = dueDate;
 			if (discountType && discountType !== 'none') params.discount_type = discountType;
 			if (discountValue !== undefined && discountValue !== '') params.discount_value = String(discountValue);
 		}

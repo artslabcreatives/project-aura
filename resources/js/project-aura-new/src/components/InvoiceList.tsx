@@ -114,7 +114,8 @@ export function InvoiceList({
 				settings.discountValue,
 				`Tax_Invoice_${num}.pdf`,
 				undefined,
-				true
+				true,
+				settings.dueDate || undefined
 			);
 			setInvoices((prev) =>
 				prev.map((inv) =>
@@ -123,6 +124,7 @@ export function InvoiceList({
 								...inv,
 								pdfPaymentMode: settings.paymentMode,
 								pdfDueDays: settings.dueDays ? Number(settings.dueDays) : null,
+								pdfDueDate: settings.dueDate || null,
 								pdfReference: settings.reference,
 								pdfDiscountType: settings.discountType || 'none',
 								pdfDiscountValue:

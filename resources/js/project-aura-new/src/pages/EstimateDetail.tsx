@@ -153,7 +153,8 @@ export default function EstimateDetail() {
 				settings.discountValue,
 				`Quotation_${num}.pdf`,
 				undefined,
-				true
+				true,
+				settings.dueDate || undefined
 			);
 			setEstimate((prev) =>
 				prev
@@ -161,6 +162,7 @@ export default function EstimateDetail() {
 							...prev,
 							pdf_payment_mode: settings.paymentMode,
 							pdf_due_days: settings.dueDays ? Number(settings.dueDays) : null,
+							pdf_due_date: settings.dueDate || null,
 							pdf_reference: settings.reference,
 							pdf_discount_type: settings.discountType || 'none',
 							pdf_discount_value:

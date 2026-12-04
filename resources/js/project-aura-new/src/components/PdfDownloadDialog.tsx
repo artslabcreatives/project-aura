@@ -18,11 +18,17 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import { Download } from "lucide-react";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { CalendarIcon, Download } from "lucide-react";
+import { format, parse, isValid } from "date-fns";
+import { cn } from "@/lib/utils";
 
 export interface PdfDownloadSettings {
 	paymentMode: string;
 	dueDays: string;
+	/** Custom due date (yyyy-MM-dd). When set, it overrides dueDays on the PDF. */
+	dueDate: string;
 	reference: string;
 	discountType: string;
 	discountValue: string;
@@ -41,6 +47,7 @@ export function getInvoiceInitialPdfSettings(invoice: any): PdfDownloadSettings 
 			invoice?.pdfDueDays !== undefined && invoice?.pdfDueDays !== null
 				? String(invoice.pdfDueDays)
 				: "15",
+		dueDate: invoice?.pdfDueDate ? String(invoice.pdfDueDate).slice(0, 10) : "",
 		reference: hasSavedRef ? String(invoice.pdfReference) : defaultRef,
 		discountType,
 		discountValue:
@@ -64,6 +71,7 @@ export function getEstimateInitialPdfSettings(estimate: Estimate): PdfDownloadSe
 			estimate?.pdf_due_days !== undefined && estimate?.pdf_due_days !== null
 				? String(estimate.pdf_due_days)
 				: "15",
+		dueDate: estimate?.pdf_due_date ? String(estimate.pdf_due_date).slice(0, 10) : "",
 		reference: hasSavedRef ? String(estimate.pdf_reference) : defaultRef,
 		discountType,
 		discountValue:
@@ -97,6 +105,11 @@ export function PdfDownloadDialog({
 }: PdfDownloadDialogProps) {
 	const [paymentMode, setPaymentMode] = useState(initialSettings.paymentMode);
 	const [dueDays, setDueDays] = useState(initialSettings.dueDays);
+	const [dueMode, setDueMode] = useState<"days" | "date">(
+		initialSettings.dueDate ? "date" : "days"
+	);
+	const [dueDate, setDueDate] = useState(initialSettings.dueDate);
+	const [dueDatePickerOpen, setDueDatePickerOpen] = useState(false);
 	const [reference, setReference] = useState(initialSettings.reference);
 	const [discountType, setDiscountType] = useState(initialSettings.discountType);
 	const [discountValue, setDiscountValue] = useState(initialSettings.discountValue);
@@ -106,6 +119,8 @@ export function PdfDownloadDialog({
 		if (open) {
 			setPaymentMode(initialSettings.paymentMode);
 			setDueDays(initialSettings.dueDays);
+			setDueMode(initialSettings.dueDate ? "date" : "days");
+			setDueDate(initialSettings.dueDate);
 			setReference(initialSettings.reference);
 			setDiscountType(initialSettings.discountType);
 			setDiscountValue(initialSettings.discountValue);
@@ -113,10 +128,16 @@ export function PdfDownloadDialog({
 		}
 	}, [open, initialSettings]);
 
+	const parsedDueDate = dueDate ? parse(dueDate, "yyyy-MM-dd", new Date()) : undefined;
+	const selectedDueDate = parsedDueDate && isValid(parsedDueDate) ? parsedDueDate : undefined;
+	const isDueDateMissing = dueMode === "date" && !selectedDueDate;
+
 	const handleSubmit = async () => {
+		if (isDueDateMissing) return;
 		await onConfirmDownload({
 			paymentMode,
 			dueDays,
+			dueDate: dueMode === "date" ? dueDate : "",
 			reference,
 			discountType,
 			discountValue: discountType === "none" ? "" : discountValue,
@@ -157,15 +178,67 @@ export function PdfDownloadDialog({
 					</div>
 
 					<div className="space-y-2">
-						<Label htmlFor="pdf-due-days">Payment Due (Days)</Label>
-						<Input
-							id="pdf-due-days"
-							type="number"
-							min="0"
-							value={dueDays}
-							onChange={(e) => setDueDays(e.target.value)}
-							placeholder="15"
-						/>
+						<Label htmlFor={dueMode === "days" ? "pdf-due-days" : "pdf-due-date"}>
+							Payment Due
+						</Label>
+						<div className="grid grid-cols-[140px_1fr] gap-2">
+							<Select
+								value={dueMode}
+								onValueChange={(v) => setDueMode(v as "days" | "date")}
+							>
+								<SelectTrigger aria-label="Payment due type">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="days">In Days</SelectItem>
+									<SelectItem value="date">Custom Date</SelectItem>
+								</SelectContent>
+							</Select>
+
+							{dueMode === "days" ? (
+								<Input
+									id="pdf-due-days"
+									type="number"
+									min="0"
+									value={dueDays}
+									onChange={(e) => setDueDays(e.target.value)}
+									placeholder="15"
+								/>
+							) : (
+								<Popover open={dueDatePickerOpen} onOpenChange={setDueDatePickerOpen}>
+									<PopoverTrigger asChild>
+										<Button
+											id="pdf-due-date"
+											variant="outline"
+											className={cn(
+												"w-full justify-start text-left font-normal",
+												!selectedDueDate && "text-muted-foreground"
+											)}
+										>
+											<CalendarIcon className="mr-2 h-4 w-4" />
+											{selectedDueDate ? format(selectedDueDate, "dd MMM yyyy") : "Pick a date"}
+										</Button>
+									</PopoverTrigger>
+									<PopoverContent className="w-auto p-0" align="start">
+										<Calendar
+											mode="single"
+											selected={selectedDueDate}
+											defaultMonth={selectedDueDate}
+											onSelect={(date) => {
+												setDueDate(date ? format(date, "yyyy-MM-dd") : "");
+												if (date) setDueDatePickerOpen(false);
+											}}
+											initialFocus
+										/>
+									</PopoverContent>
+								</Popover>
+							)}
+						</div>
+						{dueMode === "days" ? (
+							<p className="text-xs text-muted-foreground">Business days from the invoice date.</p>
+						) : isDueDateMissing ? (
+							<p className="text-xs text-destructive">Select a due date to continue.</p>
+						) : null}
 					</div>
 
 					<div className="space-y-2">
@@ -232,7 +305,7 @@ export function PdfDownloadDialog({
 					>
 						Cancel
 					</Button>
-					<Button onClick={handleSubmit} disabled={isDownloading}>
+					<Button onClick={handleSubmit} disabled={isDownloading || isDueDateMissing}>
 						<Download className="h-4 w-4 mr-2" />
 						{isDownloading ? "Downloading..." : "Download PDF"}
 					</Button>

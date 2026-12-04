@@ -418,7 +418,8 @@ export default function Estimates() {
 				settings.discountValue,
 				`Quotation_${num}.pdf`,
 				undefined,
-				true
+				true,
+				settings.dueDate || undefined
 			);
 			setEstimates((prev) =>
 				prev.map((est) =>
@@ -427,6 +428,7 @@ export default function Estimates() {
 								...est,
 								pdf_payment_mode: settings.paymentMode,
 								pdf_due_days: settings.dueDays ? Number(settings.dueDays) : null,
+								pdf_due_date: settings.dueDate || null,
 								pdf_reference: settings.reference,
 								pdf_discount_type: settings.discountType || "none",
 								pdf_discount_value:
@@ -541,7 +543,8 @@ export default function Estimates() {
 				settings.discountValue,
 				`Tax_Invoice_${num}.pdf`,
 				undefined,
-				true
+				true,
+				settings.dueDate || undefined
 			);
 			setInvoices((prev) =>
 				prev.map((inv) =>
@@ -550,6 +553,7 @@ export default function Estimates() {
 								...inv,
 								pdfPaymentMode: settings.paymentMode,
 								pdfDueDays: settings.dueDays ? Number(settings.dueDays) : null,
+								pdfDueDate: settings.dueDate || null,
 								pdfReference: settings.reference,
 								pdfDiscountType: settings.discountType || "none",
 								pdfDiscountValue:

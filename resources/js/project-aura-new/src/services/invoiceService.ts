@@ -38,6 +38,7 @@ type RawInvoice = {
 	courier_delivery_status?: string;
 	pdf_payment_mode?: string | null;
 	pdf_due_days?: number | null;
+	pdf_due_date?: string | null;
 	pdf_reference?: string | null;
 	pdf_discount_type?: string | null;
 	pdf_discount_value?: number | null;
@@ -78,6 +79,7 @@ const transformInvoice = (raw: RawInvoice): Invoice => ({
 	courierDeliveryStatus: raw.courier_delivery_status,
 	pdfPaymentMode: raw.pdf_payment_mode,
 	pdfDueDays: raw.pdf_due_days,
+	pdfDueDate: raw.pdf_due_date,
 	pdfReference: raw.pdf_reference,
 	pdfDiscountType: raw.pdf_discount_type,
 	pdfDiscountValue: raw.pdf_discount_value,
@@ -228,7 +230,8 @@ export const invoiceService = {
 			address?: string;
 			phone?: string;
 		},
-		saveSettings = false
+		saveSettings = false,
+		dueDate?: string
 	): Promise<void> {
 		const params = new URLSearchParams();
 		if (saveSettings) {
@@ -237,6 +240,7 @@ export const invoiceService = {
 			params.append('additional_info', additionalInfo ?? '');
 			params.append('reference', reference ?? '');
 			params.append('due_days', dueDays ?? '');
+			params.append('due_date', dueDate ?? '');
 			params.append('discount_type', discountType || 'none');
 			params.append(
 				'discount_value',
@@ -249,6 +253,7 @@ export const invoiceService = {
 			if (additionalInfo) params.append('additional_info', additionalInfo);
 			if (reference) params.append('reference', reference);
 			if (dueDays) params.append('due_days', dueDays);
+			if (dueDate) params.append('due_date', dueDate);
 			if (discountType && discountType !== 'none') params.append('discount_type', discountType);
 			if (discountValue !== undefined && discountValue !== '') params.append('discount_value', String(discountValue));
 		}

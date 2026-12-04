@@ -35,6 +35,7 @@ class Estimate extends Model
         'xero_last_synced_at',
         'pdf_payment_mode',
         'pdf_due_days',
+        'pdf_due_date',
         'pdf_reference',
         'pdf_discount_type',
         'pdf_discount_value',
@@ -60,6 +61,7 @@ class Estimate extends Model
         'valid_until'        => 'date',
         'xero_last_synced_at' => 'datetime',
         'pdf_due_days'       => 'integer',
+        'pdf_due_date'       => 'date:Y-m-d',
         'pdf_discount_value' => 'float',
     ];
 
